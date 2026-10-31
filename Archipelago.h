@@ -3,6 +3,8 @@
 #include <string>
 #include <map>
 #include <cstdint>
+#include "cJSON/cJSON.h"
+#include "cJSON/cJSON_Utils.h"
 
 #include <functional>
 #include "Archipelago/ArchipelagoSocket.h"
@@ -71,7 +73,7 @@ void AP_SetDeathLinkRecvCallback(std::function<void(std::string, std::string)> f
 // Parameter Function receives Slotdata of respective type
 void AP_RegisterSlotDataIntCallback(std::string, std::function<void(int)> f_slotdata);
 void AP_RegisterSlotDataMapIntIntCallback(std::string, std::function<void(std::map<int,int>)> f_slotdata);
-void AP_RegisterSlotDataRawCallback(std::string, std::function<void(std::string)> f_slotdata);
+void AP_RegisterSlotDataRawCallback(std::string, std::function<void(cJSON*)> f_slotdata);
 
 // Send LocationScouts packet
 void AP_SendLocationScouts(set<int64_t> const& locations, int create_as_hint);

@@ -1,4 +1,4 @@
-#include "Archipelago.h"
+#include "APCppNX/Archipelago.h"
 
 // #include "ixwebsocket/IXNetSystem.h"
 // #include "ixwebsocket/IXWebSocket.h"
@@ -15,8 +15,6 @@
 // #include <json/reader.h>
 // #include <json/value.h>
 // #include <json/writer.h>
-#include "cJSON/cJSON.h"
-#include "cJSON/cJSON_Utils.h"
 #include <deque>
 #include <set>
 #include <string>
