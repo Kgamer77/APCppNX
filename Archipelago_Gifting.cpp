@@ -25,7 +25,7 @@ extern bool gifting_autoReject;
 extern std::function<void(std::string)> logfunc;
 
 // Stuff that is only used for Gifting
-std::map<std::pair<int,std::string>,AP_GiftBoxProperties> map_players_to_giftbox;
+map<std::pair<int,std::string>,AP_GiftBoxProperties> map_players_to_giftbox;
 std::atomic<bool> map_players_to_giftbox_lock { false };
 constexpr s32 cMapPlayersToGiftboxLockMaxAttempts = 200;
 vector<AP_Gift> cur_gifts_available;
@@ -150,7 +150,7 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props) {
     return AP_RequestStatus::Done;
 }
 
-std::map<std::pair<int,std::string>,AP_GiftBoxProperties> AP_QueryGiftBoxes() {
+map<std::pair<int,std::string>,AP_GiftBoxProperties> AP_QueryGiftBoxes() {
     MapPlayersToGiftLock lock;
     return map_players_to_giftbox;
 }
@@ -302,7 +302,7 @@ void handleGiftAPISetReply(const AP_SetReply& reply) {
         // Appears to be an array of gifts with each object being named its id
         cJSON *local_giftbox = cJSON_ParseWithLength(((std::string*)reply.value)->c_str(), ((std::string*)reply.value)->size());
         cJSON *giftId = NULL;
-        std::map<std::string,AP_Gift> gifts;
+        map<std::string,AP_Gift> gifts;
         set<std::string> invalid_gifts;
         cJSON_ArrayForEach(giftId, local_giftbox) {
             AP_Gift gift;

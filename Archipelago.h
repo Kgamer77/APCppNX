@@ -54,31 +54,31 @@ void AP_SetDeathLinkSupported(bool);
 /* Required Callback Functions */
 
 //Parameter Function must reset local state
-void AP_SetItemClearCallback(std::function<void()> f_itemclr);
+void AP_SetItemClearCallback(void(*f_itemclr)());
 //Parameter Function must collect item id given with parameter. Secound parameter indicates whether or not to notify player
-void AP_SetItemRecvCallback(std::function<void(int64_t,bool)> f_itemrecv);
+void AP_SetItemRecvCallback(void(*f_itemrecv)(int64_t,bool));
 //Parameter Function must mark given location id as checked
-void AP_SetLocationCheckedCallback(std::function<void(int64_t)> f_locrecv);
+void AP_SetLocationCheckedCallback(void(*f_locrecv)(int64_t));
 
 /* Optional Callback Functions */
 
 // By default, logs are written to stdout. Set this callback to instead set a different function to receive the log string.
-void AP_SetLoggingCallback(std::function<void(std::string)> f_log);
+void AP_SetLoggingCallback(void(*f_log)(std::string));
 
 //Parameter Function will be called when Death Link is received. Alternative to Pending/Clear usage
-void AP_SetDeathLinkRecvCallback(std::function<void()> f_deathrecv);
+// void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)());
 //Overload with the deathlink source and cause
-void AP_SetDeathLinkRecvCallback(std::function<void(std::string, std::string)> f_deathrecv);
+void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)(std::string, std::string));
 
 // Parameter Function receives Slotdata of respective type
-void AP_RegisterSlotDataIntCallback(std::string, std::function<void(int)> f_slotdata);
-void AP_RegisterSlotDataMapIntIntCallback(std::string, std::function<void(std::map<int,int>)> f_slotdata);
-void AP_RegisterSlotDataRawCallback(std::string, std::function<void(cJSON*)> f_slotdata);
+void AP_RegisterSlotDataIntCallback(std::string, void(*f_slotdata)(int));
+void AP_RegisterSlotDataMapIntIntCallback(std::string, void(*f_slotdata)(map<int,int>));
+void AP_RegisterSlotDataRawCallback(std::string, void(*f_slotdata)(cJSON*));
 
 // Send LocationScouts packet
 void AP_SendLocationScouts(set<int64_t> const& locations, int create_as_hint);
 // Receive Function for LocationInfo
-void AP_SetLocationInfoCallback(std::function<void(vector<AP_NetworkItem>)> f_locinfrecv);
+void AP_SetLocationInfoCallback(void(*f_locinfrecv)(vector<AP_NetworkItem>));
 
 /* Game Management Functions */
 
@@ -162,11 +162,11 @@ struct AP_RoomInfo {
     AP_NetworkVersion version;
     vector<std::string> tags;
     bool password_required;
-    std::map<std::string, int> permissions;
+    map<std::string, int> permissions;
     int hint_cost;
     int location_check_points;
     //MISSING: games
-    std::map<std::string, std::string> datapackage_checksums;
+    map<std::string, std::string> datapackage_checksums;
     std::string seed_name;
     double time;
 };
@@ -247,11 +247,11 @@ std::string AP_GetPrivateServerDataPrefix();
 // Parameter Function receives all SetReply's
 // ! Pointers in AP_SetReply struct only valid within function !
 // If values are required beyond that a copy is needed
-void AP_RegisterSetReplyCallback(std::function<void(AP_SetReply)> f_setreply);
+void AP_RegisterSetReplyCallback(void(*f_setreply)(AP_SetReply));
 
 // Receive all SetReplys with Keys in parameter list
 // AP_SetNotify will call AP_CommitServerData() and thus complete all pending serverdata requests
-void AP_SetNotify(std::map<std::string,AP_DataType>, bool = false);
+void AP_SetNotify(map<std::string,AP_DataType>, bool = false);
 // Single Key version of above for convenience
 // AP_SetNotify will call AP_CommitServerData() and thus complete all pending serverdata requests
 void AP_SetNotify(std::string, AP_DataType, bool = false);
@@ -260,7 +260,7 @@ void AP_SetNotify(std::string, AP_DataType, bool = false);
 void AP_SendBounce(AP_Bounce);
 
 // Receive Bounced packages. Disables automatic DeathLink management
-void AP_RegisterBouncedCallback(std::function<void(AP_Bounce)> f_bounced);
+void AP_RegisterBouncedCallback(void(*f_bounced)(AP_Bounce));
 
 /* Gifting API Types */
 
@@ -303,7 +303,7 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props);
 // Returns information on all Gift Boxes on the server as a map of <Team,PlayerName> -> GiftBoxProperties.
 // This data is cached by the library, and attempting to send to someone who has no or a closed giftbox the last time this function was called will always fail
 // This data is automatically kept in sync with the AP server
-std::map<std::pair<int,std::string>,AP_GiftBoxProperties> AP_QueryGiftBoxes();
+map<std::pair<int,std::string>,AP_GiftBoxProperties> AP_QueryGiftBoxes();
 
 // Get currently available Gifts in own gift box
 vector<AP_Gift> AP_CheckGifts();

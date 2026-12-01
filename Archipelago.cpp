@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <filesystem>
 #include "Randomizer/Randomizer.h"
+#include "Multiplayer/MpDebugLog.h"
 #include "SDRedirect/SDPaths.h"
 #include "fsHelper.h" 
 #include "Archipelago/WebSocketClient.hpp"
@@ -65,7 +66,8 @@ enum ProtocolPackets {
 };
 
 //Setup Stuff
-std::function<void(std::string)> logfunc = [](std::string log){ Randomizer::logPush("%s", log.c_str()); };
+std::function<void(const char*, const char*)> logfuncfmt = [](const char* fmt, const char* log){ MpDebugLog::write(fmt, log); };
+std::function<void(const char*)> logfunc = [](const char* log){ logfuncfmt("%s", log); };
 bool init = false;
 bool auth = false;
 bool refused = false;
@@ -95,24 +97,24 @@ std::deque<AP_Message*> messageQueue;
 bool queueitemrecvmsg = true;
 
 // Data Maps
-std::map<int, AP_NetworkPlayer> map_players;
-std::map<std::pair<std::string,int64_t>, std::string> map_location_id_name;
-std::map<std::pair<std::string,int64_t>, std::string> map_item_id_name;
+map<int, AP_NetworkPlayer> map_players;
+map<std::pair<std::string,int64_t>, std::string> map_location_id_name;
+map<std::pair<std::string,int64_t>, std::string> map_item_id_name;
 
 // Data Sets
 set<int> teams_set;
 
 // Callback function pointers
-std::function<void()> resetItemValues = nullptr;
-std::function<void(int64_t,bool)> getitemfunc = nullptr;
-std::function<void(int64_t)> checklocfunc = nullptr;
-std::function<void(vector<AP_NetworkItem>)> locinfofunc = nullptr;
-std::function<void(std::string, std::string)> recvdeath = nullptr;
-std::function<void(AP_SetReply)> setreplyfunc = nullptr;
-std::function<void(AP_Bounce)> bouncedfunc = nullptr;
+void(*resetItemValues)()  = nullptr;
+void(*getitemfunc)(int64_t,bool)  = nullptr;
+void(*checklocfunc)(int64_t)  = nullptr;
+void(*locinfofunc)(vector<AP_NetworkItem>)  = nullptr;
+void(*recvdeath)(std::string, std::string)  = nullptr;
+void(*setreplyfunc)(AP_SetReply)  = nullptr;
+void(*bouncedfunc)(AP_Bounce)  = nullptr;
 
 // Serverdata Management
-std::map<std::string,AP_DataType> map_serverdata_typemanage;
+map<std::string,AP_DataType> map_serverdata_typemanage;
 AP_GetServerDataRequest resync_serverdata_request;
 uint32_t last_item_idx = 0;
 
@@ -131,13 +133,13 @@ cJSON *sp_save_root;
 AP_RoomInfo lib_room_info;
 
 //Server Data Stuff
-std::map<std::string, AP_GetServerDataRequest*> map_server_data;
+map<std::string, AP_GetServerDataRequest*> map_server_data;
 std::queue<std::pair<cJSON*,AP_RequestStatus*>> queue_server_data;
 
 //Slot Data Stuff
-std::map<std::string, std::function<void(int)>> map_slotdata_callback_int;
-std::map<std::string, std::function<void(cJSON*)>> map_slotdata_callback_raw;
-std::map<std::string, std::function<void(std::map<int,int>)>> map_slotdata_callback_mapintint;
+map<std::string, void(*)(int)> map_slotdata_callback_int;
+map<std::string, void(*)(cJSON*)> map_slotdata_callback_raw;
+map<std::string, void(*)(map<int,int>)> map_slotdata_callback_mapintint;
 
 // Datapackage Stuff
 std::filesystem::path datapkg_cache_dir = "sd:/SMO-Archipelago/Multi-Data/.datapkg-cache/";
@@ -163,15 +165,17 @@ cJSON *getDataPkgRequest(void);
 void AP_Init(const char* ip, u16 port, const char* game, const char* player_name, const char* passwd) {
     multiworld = true;
     
-    uint64_t milliseconds_since_epoch = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    rando = std::mt19937_64(milliseconds_since_epoch);
+    logfunc("AP: setting up random...");
+    uint64_t systemTick = nn::os::GetSystemTick().value;
+    rando = std::mt19937_64(systemTick);
 
-    if (!strcmp(ip,"")) {
-        ip = "archipelago.gg:38281";
-        logfunc("AP: Using default Server Adress: '" + std::string(ip) + "'");
-    } else {
-        logfunc("AP: Using Server Adress: '" + std::string(ip) + "'");
-    }
+
+    // if (!strcmp(ip,"")) {
+    //     ip = "archipelago.gg:38281";
+    //     logfunc("AP: Using default Server Adress: '" + std::string(ip) + "'");
+    // } else {
+        logfuncfmt("AP: Using Server Adress: %s", ip);
+    // }
     ap_ip = ip;
     ap_game = game;
     ap_player_name = player_name;
@@ -183,7 +187,7 @@ void AP_Init(const char* ip, u16 port, const char* game, const char* player_name
     // Wrap websocketclient in higher level similar to SMOO Client
     // ix::initNetSystem();
     ArchipelagoClient* client = ArchipelagoClient::instance();
-    client->setHostName("wss://" + ap_ip);
+    client->setHostName(ap_ip);
     client->setPort(port);
     // webSocket.setUrl();
     client->setMessageCallback([](const char* msg, u64 msgLength)
@@ -216,6 +220,8 @@ void AP_Init(const char* ip, u16 port, const char* game, const char* player_name
         }
     );
     
+    logfunc("AP: Message Callback set.");
+
     client->setPerMessageDeflate(true);
     client->setPingInterval(45);
 
@@ -228,6 +234,7 @@ void AP_Init(const char* ip, u16 port, const char* game, const char* player_name
 
     };
     map_players[0] = archipelago;
+    logfunc("AP: Init Coimplete");
     AP_Init_Generic();
 }
 
@@ -284,6 +291,7 @@ void AP_Start() {
     init = true;
     if (multiworld) {
         ArchipelagoClient::instance()->initConnection();
+        logfunc("AP: Initialized connection.");
     } else {
         cJSON *data_package = cJSON_AddObjectToObject(sp_ap_root, "data_package");
         // needs to be finished
@@ -443,7 +451,7 @@ void AP_SendItem(int64_t idx) {
 }
 void AP_SendItem(set<int64_t> const& locations) {
     for (int64_t idx : locations) {
-        logfunc("AP: Checked '" + getLocationName(ap_game, idx) + "'.");
+        logfuncfmt("AP: Checked '%s'", getLocationName(ap_game, idx).c_str());
     }
     if (multiworld) {
         cJSON *req_t = cJSON_CreateArray();
@@ -600,42 +608,42 @@ void AP_EnableQueueItemRecvMsgs(bool b) {
     queueitemrecvmsg = b;
 }
 
-void AP_SetLoggingCallback(std::function<void(std::string)> f_log) {
+void AP_SetLoggingCallback(void(*f_log)(std::string)) {
     logfunc = f_log;
 }
 
-void AP_SetItemClearCallback(std::function<void()> f_itemclr) {
+void AP_SetItemClearCallback(void(*f_itemclr)()) {
     resetItemValues = f_itemclr;
 }
 
-void AP_SetItemRecvCallback(std::function<void(int64_t,bool)> f_itemrecv) {
+void AP_SetItemRecvCallback(void(*f_itemrecv)(int64_t,bool) ) {
     getitemfunc = f_itemrecv;
 }
 
-void AP_SetLocationCheckedCallback(std::function<void(int64_t)> f_locrecv) {
+void AP_SetLocationCheckedCallback(void(*f_locrecv)(int64_t) ) {
     checklocfunc = f_locrecv;
 }
 
-void AP_SetLocationInfoCallback(std::function<void(vector<AP_NetworkItem>)> f_locinfrecv) {
+void AP_SetLocationInfoCallback(void(*f_locinfrecv)(vector<AP_NetworkItem>)) {
     locinfofunc = f_locinfrecv;
 }
 
-void AP_SetDeathLinkRecvCallback(std::function<void()> f_deathrecv) {
-    recvdeath = [f_deathrecv](std::string, std::string){ f_deathrecv(); };
-}
-void AP_SetDeathLinkRecvCallback(std::function<void(std::string, std::string)> f_deathrecv) {
+// void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)()) {
+//     recvdeath = [f_deathrecv](std::string, std::string){ f_deathrecv(); };
+// }
+void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)(std::string, std::string)) {
     recvdeath = f_deathrecv;
 }
 
-void AP_RegisterSlotDataIntCallback(std::string key, std::function<void(int)> f_slotdata) {
+void AP_RegisterSlotDataIntCallback(std::string key, void(*f_slotdata)(int)) {
     map_slotdata_callback_int[key] = f_slotdata;
 }
 
-void AP_RegisterSlotDataRawCallback(std::string key, std::function<void(cJSON*)> f_slotdata) {
+void AP_RegisterSlotDataRawCallback(std::string key, void(*f_slotdata)(cJSON*)) {
     map_slotdata_callback_raw[key] = f_slotdata;
 }
 
-void AP_RegisterSlotDataMapIntIntCallback(std::string key, std::function<void(std::map<int,int>)> f_slotdata) {
+void AP_RegisterSlotDataMapIntIntCallback(std::string key, void(*f_slotdata)(map<int,int>)) {
     map_slotdata_callback_mapintint[key] = f_slotdata;
 }
 
@@ -784,11 +792,11 @@ void AP_SetServerData(AP_SetServerDataRequest* request) {
     AP_CommitServerData();
 }
 
-void AP_RegisterSetReplyCallback(std::function<void(AP_SetReply)> f_setreply) {
+void AP_RegisterSetReplyCallback(void(*f_setreply)(AP_SetReply)) {
     setreplyfunc = f_setreply;
 }
 
-void AP_SetNotify(std::map<std::string,AP_DataType> keylist, bool requestCurrentValue) {
+void AP_SetNotify(map<std::string,AP_DataType> keylist, bool requestCurrentValue) {
     cJSON *req_t = cJSON_CreateObject();
     ADD_STRING(req_t, "cmd", "SetNotify")
     cJSON *keys = cJSON_AddArrayToObject(req_t, "keys");
@@ -836,7 +844,7 @@ void AP_SetNotify(std::map<std::string,AP_DataType> keylist, bool requestCurrent
 }
 
 void AP_SetNotify(std::string key, AP_DataType type, bool requestCurrentValue) {
-    std::map<std::string,AP_DataType> keylist;
+    map<std::string,AP_DataType> keylist;
     keylist[key] = type;
     AP_SetNotify(keylist, requestCurrentValue);
 }
@@ -888,7 +896,7 @@ void AP_SendBounce(AP_Bounce bounce) {
     cJSON_Delete(req_t);
 }
 
-void AP_RegisterBouncedCallback(std::function<void(AP_Bounce)> f_bounced) {
+void AP_RegisterBouncedCallback(void(*f_bounced)(AP_Bounce)) {
     bouncedfunc = f_bounced;
 }
 
@@ -937,7 +945,7 @@ bool parse_response(std::string msg, std::string &request) {
                     lib_room_info.password_required = cJSON_IsTrue(command_data);
                 }
                 else if (strcmp("permissions", command_data->string) == 0) {
-                    std::map<std::string,int> serv_permissions;
+                    map<std::string,int> serv_permissions;
                     cJSON *permission = NULL;
                     cJSON_ArrayForEach(permission, command_data) {
                         serv_permissions[permission->valuestring] = permission->valueint;
@@ -955,7 +963,7 @@ bool parse_response(std::string msg, std::string &request) {
 
                 }
                 else if (strcmp("datapackage_checksums", command_data->string) == 0) {
-                    std::map<std::string,std::string> serv_datapkg_checksums;
+                    map<std::string,std::string> serv_datapkg_checksums;
                     cJSON *checksum = NULL;
                     cJSON_ArrayForEach(checksum, command_data) {
                         serv_datapkg_checksums[checksum->string] = checksum->valuestring;
@@ -1026,7 +1034,7 @@ bool parse_response(std::string msg, std::string &request) {
                             // pass the child ptr of the current object instead of deserializing and reserializing the json
                             map_slotdata_callback_raw[key](slotData->child);
                         } else if (map_slotdata_callback_mapintint.count(key)) {
-                            std::map<int,int> out;
+                            map<int,int> out;
                             cJSON *mapObj = NULL;
                             cJSON_ArrayForEach(mapObj, slotData) {
                                 out[std::stoi(mapObj->string)] = mapObj->valueint;
@@ -1034,7 +1042,7 @@ bool parse_response(std::string msg, std::string &request) {
                             map_slotdata_callback_mapintint[key](out);
                         } else {
                             if (key != "death_link" && key != "death_link_amnesty" && key != "DeathLink" && key != "DeathLink_Amnesty")
-                                logfunc("AP: Warning: Unmapped slot data with key '" + key + "'!");
+                                logfuncfmt("AP: Warning: Unmapped slot data with key '%s'", key.c_str());
                         }
                         
                     }
@@ -1064,7 +1072,7 @@ bool parse_response(std::string msg, std::string &request) {
                 // Look into gifting before attemtting to bridge support 
                 // if (gifting_supported) {
                 //     // Order is important, Motherboxes must be retrieved before personal box for auto-rejection reasons, do not combine
-                //     std::map<std::string,AP_DataType> giftMotherBoxKeys;
+                //     map<std::string,AP_DataType> giftMotherBoxKeys;
                 //     for (int team : teams_set)
                 //         giftMotherBoxKeys.emplace("GiftBoxes;" + std::to_string(team), AP_DataType::Raw); 
                 //     AP_SetNotify(giftMotherBoxKeys, true);
@@ -1503,7 +1511,7 @@ void cacheDataPkgs(cJSON *serverPkgs) {
         WriteFileJSON(gamePkg, cache_path.string());
 
         datapkg_outdated_games.erase(game);
-        logfunc("AP: Game Cache updated for " + game);
+        logfuncfmt("AP: Game Cache updated for %s", game.c_str());
     }
 }
 
