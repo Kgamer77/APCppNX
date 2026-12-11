@@ -66,7 +66,7 @@ enum ProtocolPackets {
 };
 
 //Setup Stuff
-std::function<void(const char*, const char*)> logfuncfmt = [](const char* fmt, const char* log){ MpDebugLog::write(fmt, log); };
+std::function<void(const char*, const char*)> logfuncfmt = [](const char* fmt, const char* log){ hk::diag::logLine(fmt, log); };
 std::function<void(const char*)> logfunc = [](const char* log){ logfuncfmt("%s", log); };
 bool init = false;
 bool auth = false;
@@ -234,7 +234,7 @@ void AP_Init(const char* ip, u16 port, const char* game, const char* player_name
 
     };
     map_players[0] = archipelago;
-    logfunc("AP: Init Coimplete");
+    logfunc("AP: Init Complete");
     AP_Init_Generic();
 }
 
