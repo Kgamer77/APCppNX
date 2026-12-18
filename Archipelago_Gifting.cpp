@@ -22,10 +22,10 @@ extern set<int> teams_set;
 extern bool gifting_supported;
 extern bool gifting_autoReject;
 
-extern std::function<void(std::string)> logfunc;
+extern std::function<void(string)> logfunc;
 
 // Stuff that is only used for Gifting
-map<std::pair<int,std::string>,AP_GiftBoxProperties> map_players_to_giftbox;
+map<std::pair<int,string>,AP_GiftBoxProperties> map_players_to_giftbox;
 std::atomic<bool> map_players_to_giftbox_lock { false };
 constexpr s32 cMapPlayersToGiftboxLockMaxAttempts = 200;
 vector<AP_Gift> cur_gifts_available;
@@ -91,9 +91,9 @@ class CurGiftsAvailbeLock {
 AP_RequestStatus sendGiftInternal(const AP_Gift& gift);
 AP_RequestStatus rejectGiftsInternal(vector<AP_Gift>& giftsToReject);
 AP_NetworkPlayer getPlayer(int team, int slot);
-AP_NetworkPlayer getPlayer(int team, std::string name);
+AP_NetworkPlayer getPlayer(int team, string name);
 AP_GiftBoxProperties getLocalGiftBoxProperties();
-bool hasOpenGiftBox(int team, std::string player);
+bool hasOpenGiftBox(int team, string player);
 // PRIV Func Declarations End
 
 #define AP_PLAYER_GIFTBOX_KEY ("GiftBox;" + std::to_string(ap_player_team) + ";" + std::to_string(AP_GetPlayerID()))
@@ -109,9 +109,9 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props) {
     // Create Local Box if needed
     AP_SetServerDataRequest req_local_box;
     req_local_box.key = AP_PLAYER_GIFTBOX_KEY;
-    std::string LocalGiftBoxDef_s = cJSON_Print(empty);
+    string LocalGiftBoxDef_s = cJSON_Print(empty);
     req_local_box.default_value = &LocalGiftBoxDef_s;
-    std::string zero = "0";
+    string zero = "0";
     req_local_box.operations = {{"default", &zero}};
     req_local_box.type = AP_DataType::Raw;
     req_local_box.want_reply = true;
@@ -124,7 +124,7 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props) {
     ADD_BOOL(playerGiftBox, "accepts_any_gift", props.AcceptsAnyGift)
     cJSON *desiredTraits = cJSON_AddArrayToObject(playerGiftBox, "desired_traits");
 
-    for (std::string trait_s : props.DesiredTraits)
+    for (string trait_s : props.DesiredTraits)
         APPEND_STRING(desiredTraits, trait_s.c_str())
 
     ADD_NUMBER(playerGiftBox, "minimum_gift_data_version", CURRENT_GIFT_PROTOCOL_VERSION)
@@ -133,8 +133,8 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props) {
     // Update entry in MotherBox
     AP_SetServerDataRequest req_global_box;
     req_global_box.key = "GiftBoxes;" + std::to_string(ap_player_team);
-    std::string GlobalGiftBox_s = cJSON_Print(GlobalGiftBox);
-    std::string DefBoxGlobal_s = "{}";
+    string GlobalGiftBox_s = cJSON_Print(GlobalGiftBox);
+    string DefBoxGlobal_s = "{}";
     req_global_box.operations = {{"update", &GlobalGiftBox_s}};
     req_global_box.default_value = &DefBoxGlobal_s;
     req_global_box.type = AP_DataType::Raw;
@@ -150,7 +150,7 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props) {
     return AP_RequestStatus::Done;
 }
 
-map<std::pair<int,std::string>,AP_GiftBoxProperties> AP_QueryGiftBoxes() {
+map<std::pair<int,string>,AP_GiftBoxProperties> AP_QueryGiftBoxes() {
     MapPlayersToGiftLock lock;
     return map_players_to_giftbox;
 }
@@ -169,7 +169,7 @@ AP_RequestStatus AP_SendGift(AP_Gift gift) {
 
     if (gift.IsRefund) return AP_RequestStatus::Error;
 
-    std::pair<int,std::string> giftReceiver = {gift.ReceiverTeam, gift.Receiver};
+    std::pair<int,string> giftReceiver = {gift.ReceiverTeam, gift.Receiver};
 
     if (hasOpenGiftBox(gift.ReceiverTeam, gift.Receiver)) {
         gift.SenderTeam = ap_player_team;
@@ -180,10 +180,10 @@ AP_RequestStatus AP_SendGift(AP_Gift gift) {
     return AP_RequestStatus::Error;
 }
 
-AP_RequestStatus AP_AcceptGift(std::string id) {
-    return AP_AcceptGift(set<std::string>{ id });
+AP_RequestStatus AP_AcceptGift(string id) {
+    return AP_AcceptGift(set<string>{ id });
 }
-AP_RequestStatus AP_AcceptGift(set<std::string> ids) {
+AP_RequestStatus AP_AcceptGift(set<string> ids) {
     if (!gifting_supported){
         logfunc("AP: Gifting isn't enabled yet, please call AP_SetGiftingSupported(true) first");
         return AP_RequestStatus::Error;
@@ -198,8 +198,8 @@ AP_RequestStatus AP_AcceptGift(set<std::string> ids) {
     req.want_reply = true;
     req.operations = vector<AP_DataStorageOperation>();
 
-    vector<std::string> id_strings;
-    for (std::string id : ids) 
+    vector<string> id_strings;
+    for (string id : ids) 
         id_strings.push_back("\"" + id + "\"");
     for (size_t i=0; i < id_strings.size(); i++)
         req.operations.push_back({"pop", &id_strings[i]});
@@ -209,10 +209,10 @@ AP_RequestStatus AP_AcceptGift(set<std::string> ids) {
     return req.status;
 }
 
-AP_RequestStatus AP_RejectGift(std::string id) {
-    return AP_RejectGift(set<std::string>{ id });
+AP_RequestStatus AP_RejectGift(string id) {
+    return AP_RejectGift(set<string>{ id });
 }
-AP_RequestStatus AP_RejectGift(set<std::string> ids) {
+AP_RequestStatus AP_RejectGift(set<string> ids) {
     if (!gifting_supported){
         logfunc("AP: Gifting isn't enabled yet, please call AP_SetGiftingSupported(true) first");
         return AP_RequestStatus::Error;
@@ -221,7 +221,7 @@ AP_RequestStatus AP_RejectGift(set<std::string> ids) {
     vector<AP_Gift> gifts;
     vector<AP_Gift> availableGiftsCopy = AP_CheckGifts();
 
-    for (std::string id : ids) {
+    for (string id : ids) {
         bool found = false;
 
         for (AP_Gift& gift : availableGiftsCopy){
@@ -240,7 +240,7 @@ AP_RequestStatus AP_RejectGift(set<std::string> ids) {
 }
 
 AP_RequestStatus rejectGiftsInternal(vector<AP_Gift>& giftsToReject){
-    set<std::string> giftIds;
+    set<string> giftIds;
 
     for (const AP_Gift& gift : giftsToReject){
         giftIds.insert(gift.ID);
@@ -271,7 +271,7 @@ void AP_SetGiftingSupported(bool enabled){
 
 // PRIV
 AP_GiftBoxProperties getLocalGiftBoxProperties(){
-    std::pair<int,std::string> localGiftbox = {ap_player_team,getPlayer(ap_player_team, AP_GetPlayerID()).name};
+    std::pair<int,string> localGiftbox = {ap_player_team,getPlayer(ap_player_team, AP_GetPlayerID()).name};
 
     MapPlayersToGiftLock lock;
 
@@ -286,8 +286,8 @@ AP_GiftBoxProperties getLocalGiftBoxProperties(){
     return uninitialized;
 }
 
-bool hasOpenGiftBox(int team, std::string player){
-    std::pair<int,std::string> giftTarget = {team, player};
+bool hasOpenGiftBox(int team, string player){
+    std::pair<int,string> giftTarget = {team, player};
 
     MapPlayersToGiftLock lock;
     if (!lock.isAcquired())
@@ -298,12 +298,12 @@ bool hasOpenGiftBox(int team, std::string player){
 }
 
 void handleGiftAPISetReply(const AP_SetReply& reply) {
-    if (reply.key == AP_PLAYER_GIFTBOX_KEY) {
+    if (reply.key == AP_PLAYER_GIFTBOX_KEY.c_str()) {
         // Appears to be an array of gifts with each object being named its id
-        cJSON *local_giftbox = cJSON_ParseWithLength(((std::string*)reply.value)->c_str(), ((std::string*)reply.value)->size());
+        cJSON *local_giftbox = cJSON_ParseWithLength(((string*)reply.value)->c_str(), ((string*)reply.value)->size());
         cJSON *giftId = NULL;
-        map<std::string,AP_Gift> gifts;
-        set<std::string> invalid_gifts;
+        map<string,AP_Gift> gifts;
+        set<string> invalid_gifts;
         cJSON_ArrayForEach(giftId, local_giftbox) {
             AP_Gift gift;
             gift.ID = giftId->valuestring;
@@ -356,11 +356,11 @@ void handleGiftAPISetReply(const AP_SetReply& reply) {
             AP_GiftBoxProperties local_box_props = getLocalGiftBoxProperties();
             vector<AP_Gift> giftsToReject;
             if (!local_box_props.IsOpen) {
-                for (const std::pair<std::string, AP_Gift>& gift : gifts)
+                for (const std::pair<string, AP_Gift>& gift : gifts)
                     giftsToReject.push_back(gift.second);
             } else if (!local_box_props.AcceptsAnyGift) {
-                set<std::string> desired_traits(local_box_props.DesiredTraits.begin(), local_box_props.DesiredTraits.end());
-                for (const std::pair<std::string, AP_Gift>& gift : gifts) {
+                set<string> desired_traits(local_box_props.DesiredTraits.begin(), local_box_props.DesiredTraits.end());
+                for (const std::pair<string, AP_Gift>& gift : gifts) {
                     bool found = false;
                     for (const AP_GiftTrait& item_trait : gift.second.Traits) {
                         if (desired_traits.count(item_trait.Trait)) {
@@ -385,14 +385,14 @@ void handleGiftAPISetReply(const AP_SetReply& reply) {
         CurGiftsAvailbeLock lock;
         if (lock.isAcquired()) {
             cur_gifts_available.clear();
-            for (const std::pair<std::string, AP_Gift>& gift : gifts) {
+            for (const std::pair<string, AP_Gift>& gift : gifts) {
                 cur_gifts_available.push_back(gift.second);
             } 
         }
         cJSON_Delete(local_giftbox);
     } else if (reply.key.rfind("GiftBoxes;", 0) == 0) {
-        int team = std::stoi(reply.key.substr(10)); //10 = length of "GiftBoxes;"
-        cJSON *json_data = cJSON_ParseWithLength((*(std::string*)reply.value).c_str(), (*(std::string*)reply.value).size());
+        int team = std::stoi(reply.key.substr(10).c_str()); //10 = length of "GiftBoxes;"
+        cJSON *json_data = cJSON_ParseWithLength((*(string*)reply.value).c_str(), (*(string*)reply.value).size());
 
         MapPlayersToGiftLock lock;
         if (lock.isAcquired()) {
@@ -409,7 +409,7 @@ void handleGiftAPISetReply(const AP_SetReply& reply) {
                 if (max_supported_version < CURRENT_GIFT_PROTOCOL_VERSION || min_supported_version > CURRENT_GIFT_PROTOCOL_VERSION)
                     continue; //we cant send gifts to clients incompatiable with our version
 
-                vector<std::string> DesiredTraits;
+                vector<string> DesiredTraits;
                 for (unsigned int i = 0; i < cJSON_GetArraySize(cJSON_GetObjectItem(player_global_props, "desired_traits")); i++) {
                     DesiredTraits.push_back(cJSON_GetArrayItem(cJSON_GetObjectItem(player_global_props, "desired_traits"), i)->valuestring);
                 }
@@ -431,13 +431,18 @@ AP_RequestStatus sendGiftInternal(const AP_Gift& gift) {
         // Loop detected! Rejecting a gift to yourself means you dont want what is in here. Should be safe to return success immediately
         return AP_RequestStatus::Done;
     }
-    std::string giftbox_key = "GiftBox;";
+    string giftbox_key = "GiftBox;";
     AP_NetworkPlayer SenderPlayer = getPlayer(gift.SenderTeam, gift.Sender);
     AP_NetworkPlayer ReceiverPlayer = getPlayer(gift.ReceiverTeam, gift.Receiver);
-    if (!gift.IsRefund)
-        giftbox_key += std::to_string(gift.ReceiverTeam) + ";" + std::to_string(ReceiverPlayer.slot);
+    if (!gift.IsRefund) {
+        giftbox_key.append(std::to_string(gift.ReceiverTeam).c_str());
+        giftbox_key.append(";");
+        giftbox_key.append(std::to_string(ReceiverPlayer.slot).c_str());
+    }
     else
-        giftbox_key += std::to_string(gift.SenderTeam) + ";" + std::to_string(SenderPlayer.slot);
+        giftbox_key.append(std::to_string(gift.SenderTeam).c_str());
+        giftbox_key.append(";");
+        giftbox_key.append(std::to_string(SenderPlayer.slot).c_str());
 
     cJSON *giftVal = cJSON_CreateObject();
     if (gift.IsRefund) {
@@ -446,9 +451,9 @@ AP_RequestStatus sendGiftInternal(const AP_Gift& gift) {
         uint64_t random1 = rando();
         uint64_t random2 = rando();
 
-        std::string id = "";
-        id += std::to_string(random1);
-        id += std::to_string(random2);
+        string id = "";
+        id += std::to_string(random1).c_str();
+        id += std::to_string(random2).c_str();
         ADD_STRING(giftVal, "id", id.c_str())
     }
     ADD_STRING(giftVal, "item_name", gift.ItemName.c_str())
@@ -470,7 +475,7 @@ AP_RequestStatus sendGiftInternal(const AP_Gift& gift) {
 
     cJSON *player_box_update = cJSON_CreateObject();
     ADD_OBJECT(player_box_update, cJSON_GetObjectItem(giftVal, "id")->valuestring, giftVal)
-    std::string gift_s = cJSON_Print(player_box_update);
+    string gift_s = cJSON_Print(player_box_update);
     cJSON_Delete(player_box_update);
 
     AP_SetServerDataRequest req;
@@ -478,7 +483,7 @@ AP_RequestStatus sendGiftInternal(const AP_Gift& gift) {
     req.type = AP_DataType::Raw;
     req.want_reply = true;
     cJSON *defVal = cJSON_CreateObject();
-    std::string defVal_s = cJSON_Print(defVal);
+    string defVal_s = cJSON_Print(defVal);
     cJSON_Delete(defVal);
     req.default_value = &defVal_s;
 

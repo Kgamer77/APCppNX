@@ -6,6 +6,7 @@
 #include <cJSON/cJSON.h>
 #include <map>
 #include <string>
+#include "Archipelago/ArchipelagoSocket.h"
 
 // Macros for bulding cJSON objects
 #define ADD_STR_LITERAL(root, name, value) \
@@ -28,23 +29,23 @@ cJSON_AddItemToArray(array, cJSON_CreateString(value));
 cJSON_AddItemToArray(array, cJSON_CreateNumber(value));
 
 extern cJSON *sp_save_root;
-extern std::string sp_save_path;
+extern string sp_save_path;
 
-extern std::function<void(std::string)> logfunc;
+extern std::function<void(string)> logfunc;
 
 extern const int AP_OFFLINE_SLOT;
 
-void WriteFileJSON(cJSON *root, std::string path);
-bool parse_response(std::string msg, std::string &request);
+void WriteFileJSON(cJSON *root, string path);
+bool parse_response(string msg, string &request);
 
-void operation_replace(std::string key, cJSON *new_val) {
+void operation_replace(string key, cJSON *new_val) {
     cJSON_AddItemToObject(sp_save_root, "store", new_val);
     cJSON *store = cJSON_GetObjectItem(sp_save_root, "store");
     cJSON *value = cJSON_GetObjectItem(store, key.c_str());
     cJSON_Delete(value);
     cJSON_AddItemToObject(store, key.c_str(), new_val);
 }
-void operation_or(std::string key, cJSON *new_val) {
+void operation_or(string key, cJSON *new_val) {
     cJSON *store = cJSON_GetObjectItem(sp_save_root, "store");
     cJSON *value = cJSON_GetObjectItem(store, key.c_str());
 
@@ -58,11 +59,11 @@ void operation_or(std::string key, cJSON *new_val) {
     }
 
 }
-void operation_default(std::string key, cJSON *new_val) {
+void operation_default(string key, cJSON *new_val) {
     // Noop as default is set in resolveDataStorageOp.
 }
 
-static std::map<const std::string, const std::function<void(std::string,cJSON*)>> known_operations = {
+static std::map<const string, const std::function<void(string,cJSON*)>> known_operations = {
     {"replace", operation_replace},
     {"or", operation_or},
     {"default", operation_default},
@@ -70,9 +71,9 @@ static std::map<const std::string, const std::function<void(std::string,cJSON*)>
 
 void resolveDataStorageOp(cJSON *dataOp) {
     cJSON *store = cJSON_GetObjectItem(sp_save_root, "store");
-    std::string command = cJSON_GetObjectItem(dataOp, "cmd")->valuestring;
+    string command = cJSON_GetObjectItem(dataOp, "cmd")->valuestring;
     if (command == "Set") {
-        std::string key = cJSON_GetObjectItem(dataOp, "key")->valuestring;
+        string key = cJSON_GetObjectItem(dataOp, "key")->valuestring;
         cJSON *original_value = cJSON_GetObjectItem(store, key.c_str());
         cJSON *defaultValue = cJSON_GetObjectItem(dataOp, "default");
         if (!original_value && defaultValue) {
@@ -103,19 +104,19 @@ void resolveDataStorageOp(cJSON *dataOp) {
         cJSON *op = NULL;
         if (operations)
         cJSON_ArrayForEach(op, operations) {
-            std::string operation_str = cJSON_GetObjectItem(op, "operation")->valuestring;
+            string operation_str = cJSON_GetObjectItem(op, "operation")->valuestring;
             cJSON *newVal = cJSON_GetObjectItem(op, "value");
             if (known_operations.count(operation_str))
                 known_operations[operation_str](key, newVal);
             else
-                logfunc("AP: Unimplement Datastore operation " + operation_str +  " in offline session!");
+                logfunc(string("AP: Unimplement Datastore operation ") + string(operation_str) +  string(" in offline session!"));
         }
         WriteFileJSON(sp_save_root, sp_save_path);
         bool wantReply = cJSON_IsTrue(cJSON_GetObjectItem(op, "want_reply"));
         if (wantReply) {
             cJSON *fake_msg = cJSON_CreateArray();
             cJSON *req_t = cJSON_CreateObject();
-            std::string req;
+            string req;
             ADD_STR_LITERAL(req_t, "cmd", SetReply)
             ADD_STRING(req_t, "key", key.c_str())
             cJSON *value = cJSON_GetObjectItem(store, "value");
@@ -167,12 +168,12 @@ void resolveDataStorageOp(cJSON *dataOp) {
     } else if (command == "Get") {
         cJSON *fake_msg = cJSON_CreateArray();
         cJSON *req_t = cJSON_CreateObject();
-        std::string req;
+        string req;
         ADD_STR_LITERAL(req_t, "cmd", Retrieved)
         cJSON *keys = cJSON_AddObjectToObject(req_t, "keys");
         cJSON *key = NULL;
         cJSON_ArrayForEach(key, cJSON_GetObjectItem(dataOp, "keys")) {
-            std::string keyVal = key->valuestring;
+            string keyVal = key->valuestring;
             cJSON *saveValue = cJSON_GetObjectItem(sp_save_root, keyVal.c_str());
             switch (saveValue->type) {
                 case cJSON_False:

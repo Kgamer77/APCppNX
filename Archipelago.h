@@ -9,7 +9,7 @@
 #include <functional>
 #include "Archipelago/ArchipelagoSocket.h"
 
-void AP_Init(const char*, u16 port, const char*, const char*, const char*);
+void AP_Init(const char*, u16 port, const char*, const char*, const char*, bool);
 void AP_Init(const char*);
 bool AP_IsInit();
 
@@ -29,17 +29,17 @@ struct AP_NetworkItem {
     int64_t location;
     int player;
     int flags;
-    std::string itemName;
-    std::string locationName;
-    std::string playerName;
+    string itemName;
+    string locationName;
+    string playerName;
 };
 
 struct AP_NetworkPlayer {
     int team;
     int slot;
-    std::string name;
-    std::string alias;
-    std::string game;
+    string name;
+    string alias;
+    string game;
 };
 
 // Set current client version
@@ -63,17 +63,17 @@ void AP_SetLocationCheckedCallback(void(*f_locrecv)(int64_t));
 /* Optional Callback Functions */
 
 // By default, logs are written to stdout. Set this callback to instead set a different function to receive the log string.
-void AP_SetLoggingCallback(void(*f_log)(std::string));
+void AP_SetLoggingCallback(void(*f_log)(string));
 
 //Parameter Function will be called when Death Link is received. Alternative to Pending/Clear usage
 // void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)());
 //Overload with the deathlink source and cause
-void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)(std::string, std::string));
+void AP_SetDeathLinkRecvCallback(void(*f_deathrecv)(string, string));
 
 // Parameter Function receives Slotdata of respective type
-void AP_RegisterSlotDataIntCallback(std::string, void(*f_slotdata)(int));
-void AP_RegisterSlotDataMapIntIntCallback(std::string, void(*f_slotdata)(map<int,int>));
-void AP_RegisterSlotDataRawCallback(std::string, void(*f_slotdata)(cJSON*));
+void AP_RegisterSlotDataIntCallback(string, void(*f_slotdata)(int));
+void AP_RegisterSlotDataMapIntIntCallback(string, void(*f_slotdata)(map<int,int>));
+void AP_RegisterSlotDataRawCallback(string, void(*f_slotdata)(cJSON*));
 
 // Send LocationScouts packet
 void AP_SendLocationScouts(set<int64_t> const& locations, int create_as_hint);
@@ -93,7 +93,7 @@ void AP_StoryComplete();
 
 bool AP_DeathLinkPending();
 void AP_DeathLinkClear();
-void AP_DeathLinkSend(const std::string &cause = "");
+void AP_DeathLinkSend(const string &cause = "");
 
 /* Message Management Types */
 
@@ -105,24 +105,24 @@ struct AP_Message {
     virtual ~AP_Message() = default;
 
     AP_MessageType type = AP_MessageType::Plaintext;
-    std::string text;
+    string text;
 };
 
 struct AP_ItemSendMessage : AP_Message {
-    std::string item;
-    std::string recvPlayer;
+    string item;
+    string recvPlayer;
 };
 
 struct AP_ItemRecvMessage : AP_Message {
-    std::string item;
-    std::string sendPlayer;
+    string item;
+    string sendPlayer;
 };
 
 struct AP_HintMessage : AP_Message {
-    std::string item;
-    std::string sendPlayer;
-    std::string recvPlayer;
-    std::string location;
+    string item;
+    string sendPlayer;
+    string recvPlayer;
+    string location;
     bool checked;
 };
 
@@ -131,12 +131,12 @@ struct AP_CountdownMessage : AP_Message {
 };
 
 struct AP_ChatMessage : AP_Message {
-    std::string player;
-    std::string message;
+    string player;
+    string message;
 };
 
 struct AP_ServerChatMessage : AP_Message {
-    std::string message;
+    string message;
 };
 
 /* Message Management Functions */
@@ -145,7 +145,7 @@ bool AP_IsMessagePending();
 void AP_ClearLatestMessage();
 AP_Message* AP_GetLatestMessage();
 
-void AP_Say(std::string);
+void AP_Say(string);
 
 /* Connection Information Types */
 
@@ -160,14 +160,14 @@ enum struct AP_ConnectionStatus {
 
 struct AP_RoomInfo {
     AP_NetworkVersion version;
-    vector<std::string> tags;
+    vector<string> tags;
     bool password_required;
-    map<std::string, int> permissions;
+    map<string, int> permissions;
     int hint_cost;
     int location_check_points;
     //MISSING: games
-    map<std::string, std::string> datapackage_checksums;
-    std::string seed_name;
+    map<string, string> datapackage_checksums;
+    string seed_name;
     double time;
 };
 
@@ -177,7 +177,7 @@ int AP_GetRoomInfo(AP_RoomInfo*);
 AP_ConnectionStatus AP_GetConnectionStatus();
 std::uint64_t AP_GetUUID();
 int AP_GetPlayerID();
-void AP_UpdateTags(vector<std::string> const& tags);
+void AP_UpdateTags(vector<string> const& tags);
 
 /* Serverside Data Types */
 
@@ -191,19 +191,19 @@ enum struct AP_DataType {
 
 struct AP_GetServerDataRequest {
     AP_RequestStatus status;
-    std::string key;
+    string key;
     void* value;
     AP_DataType type;
 };
 
 struct AP_DataStorageOperation {
-    std::string operation;
+    string operation;
     void* value;
 };
 
 struct AP_SetServerDataRequest {
     AP_RequestStatus status;
-    std::string key;
+    string key;
     vector<AP_DataStorageOperation> operations;
     void* default_value = nullptr;
     AP_DataType type;
@@ -211,7 +211,7 @@ struct AP_SetServerDataRequest {
 };
 
 struct AP_SetReply {
-    std::string key;
+    string key;
     void* original_value;
     void* value;
 };
@@ -220,7 +220,7 @@ struct AP_Bounce {
     vector<const char*>* games = nullptr; // Can be nullptr or empty, but must be set to either
     vector<int>* slots = nullptr; // Can be nullptr or empty, but must be set to either
     vector<const char*>* tags  = nullptr; // Can be nullptr or empty, but must be set to either
-    std::string data; // Valid JSON Data. Can also be primitive (Numbers or literals)
+    string data; // Valid JSON Data. Can also be primitive (Numbers or literals)
 };
 
 /* Serverside Data Functions */
@@ -242,7 +242,7 @@ void AP_CommitServerData();
 // This returns a string prefix, consistent across game connections and unique to the player slot.
 // Intended to be used for getting / setting private server data
 // No guarantees are made regarding the content of the prefix!
-std::string AP_GetPrivateServerDataPrefix();
+string AP_GetPrivateServerDataPrefix();
 
 // Parameter Function receives all SetReply's
 // ! Pointers in AP_SetReply struct only valid within function !
@@ -251,10 +251,10 @@ void AP_RegisterSetReplyCallback(void(*f_setreply)(AP_SetReply));
 
 // Receive all SetReplys with Keys in parameter list
 // AP_SetNotify will call AP_CommitServerData() and thus complete all pending serverdata requests
-void AP_SetNotify(map<std::string,AP_DataType>, bool = false);
+void AP_SetNotify(map<string,AP_DataType>, bool = false);
 // Single Key version of above for convenience
 // AP_SetNotify will call AP_CommitServerData() and thus complete all pending serverdata requests
-void AP_SetNotify(std::string, AP_DataType, bool = false);
+void AP_SetNotify(string, AP_DataType, bool = false);
 
 // Send Bounce package
 void AP_SendBounce(AP_Bounce);
@@ -267,23 +267,23 @@ void AP_RegisterBouncedCallback(void(*f_bounced)(AP_Bounce));
 struct AP_GiftBoxProperties {
     bool IsOpen = false;
     bool AcceptsAnyGift = false;
-    vector<std::string> DesiredTraits;
+    vector<string> DesiredTraits;
 };
 
 struct AP_GiftTrait {
-    std::string Trait;
+    string Trait;
     double Quality = 1.;
     double Duration = 1.;
 };
 
 struct AP_Gift {
-    std::string ID;
-    std::string ItemName;
+    string ID;
+    string ItemName;
     uint64_t Amount;
     uint64_t ItemValue;
     vector<AP_GiftTrait> Traits;
-    std::string Sender;
-    std::string Receiver;
+    string Sender;
+    string Receiver;
     int SenderTeam; // Always 0 for now
     int ReceiverTeam; // Always 0 for now
     bool IsRefund;
@@ -303,7 +303,7 @@ AP_RequestStatus AP_SetGiftBoxProperties(AP_GiftBoxProperties props);
 // Returns information on all Gift Boxes on the server as a map of <Team,PlayerName> -> GiftBoxProperties.
 // This data is cached by the library, and attempting to send to someone who has no or a closed giftbox the last time this function was called will always fail
 // This data is automatically kept in sync with the AP server
-map<std::pair<int,std::string>,AP_GiftBoxProperties> AP_QueryGiftBoxes();
+map<std::pair<int,string>,AP_GiftBoxProperties> AP_QueryGiftBoxes();
 
 // Get currently available Gifts in own gift box
 vector<AP_Gift> AP_CheckGifts();
@@ -313,12 +313,12 @@ vector<AP_Gift> AP_CheckGifts();
 AP_RequestStatus AP_SendGift(AP_Gift gift);
 
 // Accept a gift from the Giftbox
-AP_RequestStatus AP_AcceptGift(std::string id);
-AP_RequestStatus AP_AcceptGift(set<std::string> ids);
+AP_RequestStatus AP_AcceptGift(string id);
+AP_RequestStatus AP_AcceptGift(set<string> ids);
 
 // Reject a gift from the Giftbox, and refund it.
-AP_RequestStatus AP_RejectGift(std::string id);
-AP_RequestStatus AP_RejectGift(set<std::string> ids);
+AP_RequestStatus AP_RejectGift(string id);
+AP_RequestStatus AP_RejectGift(set<string> ids);
 
 // Automatically reject gifts if they are sent while giftbox is closed, or if they do not match a desired trait and AcceptAnyGift was set to false
 // This is mainly a "consistency checker", but could be expensive to use compared to letting the player reject gifts manually, as this will scan all incoming gifts!
