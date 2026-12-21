@@ -788,7 +788,7 @@ void AP_CommitServerData() {
             resolveDataStorageOp(request.first);
         queue_server_data.pop();
     }
-    if (multiworld) APSend(cJSON_Print(req));
+    if (multiworld) APSend(cJSON_PrintUnformatted(req));
     // This should also delete all popped request items as they
     // were made subentities of req in the while loop
     cJSON_Delete(req);
@@ -863,9 +863,11 @@ void AP_BulkGetServerData(AP_GetServerDataRequest* request) {
 
     map_server_data[request->key] = request;
 
+    vector<const char*> keys;
+    keys.push_back(request->key.c_str());
     cJSON *req_t = cJSON_CreateObject();
     ADD_STRING(req_t, "cmd", "Get")
-    ADD_STRING(req_t, "keys", request->key.c_str())
+    ADD_ARRAY(req_t, "keys", String, keys.data(), keys.size())
 
 
     queue_server_data.push({req_t,&request->status});
@@ -1432,10 +1434,11 @@ bool parse_response(string msg, string &request) {
             ADD_STRING(req_t, "password", ap_passwd.c_str())
             hk::diag::logLine("Adding %s : %s", "uuid", std::to_string(ap_uuid).c_str());
             ADD_STRING(req_t, "uuid", std::to_string(ap_uuid).c_str())
-            vector<string> tags;
             vector<const char*> tags_cstr;
-            hk::diag::logLine("Adding %s : %d", tags_cstr.data(), tags.size());
-            ADD_ARRAY(req_t, "tags", String, tags_cstr.data(), tags.size())
+            if (deathlinksupported)
+                tags_cstr.push_back("DeathLink");
+            hk::diag::logLine("Adding %s : %d", tags_cstr.data(), tags_cstr.size());
+            ADD_ARRAY(req_t, "tags", String, tags_cstr.data(), tags_cstr.size())
             cJSON *version = cJSON_CreateObject();
             hk::diag::logLine("Adding %s : %d", "major", client_version.major);
             ADD_NUMBER(version, "major", client_version.major)
@@ -1454,7 +1457,7 @@ bool parse_response(string msg, string &request) {
             hk::diag::logLine("Adding %s : %d","slot_data", has_slot_data );
             ADD_BOOL(req_t, "slot_data", has_slot_data);
             hk::diag::logLine("printing json :\n%s", cJSON_Print(req_t));
-            request = cJSON_Print(req_t);
+            request = cJSON_PrintUnformatted(req_t);
             hk::diag::logLine("Cleaning up req_t");
             cJSON_Delete(req_t);
             hk::diag::logLine("Cleaning up root");
